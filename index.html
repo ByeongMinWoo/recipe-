@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>나만의 레시피 북</title>
+  <style>
+    :root { --primary: #ff6b35; --bg: #f8f9fa; --card: #ffffff; --text: #222222; --sub: #666666; --border: #e9ecef; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 80px; }
+    header { background: var(--primary); color: white; padding: 18px 16px; position: sticky; top: 0; z-index: 10; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+    header h1 { font-size: 20px; font-weight: 700; }
+    .search-box { margin-top: 10px; }
+    .search-box input { width: 100%; padding: 10px 12px; border: none; border-radius: 8px; font-size: 14px; outline: none; }
+    .tabs { display: flex; overflow-x: auto; gap: 8px; padding: 12px 16px; background: white; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab { padding: 7px 14px; border-radius: 20px; border: 1px solid var(--border); background: white; font-size: 13px; white-space: nowrap; cursor: pointer; font-weight: 600; color: var(--sub); }
+    .tab.active { background: var(--primary); color: white; border-color: var(--primary); }
+    .container { padding: 16px; max-width: 600px; margin: 0 auto; }
+    .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); border: 1px solid var(--border); }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .badge { background: #fff0eb; color: var(--primary); font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 6px; }
+    .del-btn { background: none; border: none; color: #ff4d4f; font-size: 13px; cursor: pointer; padding: 4px; }
+    .title { font-size: 18px; font-weight: 700; margin-bottom: 10px; }
+    .section-label { font-size: 12px; font-weight: 700; color: var(--sub); margin-top: 10px; margin-bottom: 4px; }
+    .content-text { font-size: 14px; line-height: 1.5; white-space: pre-line; background: #fcfcfc; padding: 10px; border-radius: 8px; border: 1px solid #f1f3f5; }
+    .link-btn { display: inline-block; margin-top: 12px; padding: 9px 14px; background: #ff0000; color: white; text-decoration: none; border-radius: 8px; font-size: 13px; font-weight: 600; }
+    .link-btn.site { background: #2b8a3e; }
+    .fab { position: fixed; bottom: 20px; right: 20px; width: 56px; height: 56px; border-radius: 50%; background: var(--primary); color: white; border: none; font-size: 28px; box-shadow: 0 4px 12px rgba(255,107,53,0.4); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 20; align-items: center; justify-content: center; padding: 16px; }
+    .modal.open { display: flex; }
+    .modal-content { background: white; width: 100%; max-width: 480px; border-radius: 16px; padding: 20px; max-height: 90vh; overflow-y: auto; }
+    .modal-content h2 { font-size: 18px; margin-bottom: 14px; }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+    .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 10px; border: 1px solid #ced4da; border-radius: 8px; font-size: 14px; }
+    .modal-actions { display: flex; gap: 8px; margin-top: 16px; }
+    .btn { flex: 1; padding: 12px; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .btn-cancel { background: #e9ecef; color: #495057; }
+    .btn-save { background: var(--primary); color: white; }
+    .empty { text-align: center; color: #868e96; padding: 40px 0; font-size: 14px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🍳 나만의 레시피 북</h1>
+  <div class="search-box">
+    <input type="text" id="searchInput" placeholder="요리 이름 또는 재료 검색..." oninput="render()">
+  </div>
+</header>
+
+<div class="tabs" id="categoryTabs"></div>
+
+<div class="container" id="recipeList"></div>
+
+<button class="fab" onclick="openModal()">+</button>
+
+<div class="modal" id="addModal">
+  <div class="modal-content">
+    <h2>새 레시피 추가</h2>
+    <div class="form-group">
+      <label>요리 세부 분야</label>
+      <input type="text" id="catInput" placeholder="예: 한식, 면요리, 국/찌개, 디저트, 일식 등">
+    </div>
+    <div class="form-group">
+      <label>요리 이름</label>
+      <input type="text" id="titleInput" placeholder="예: 들기름 막국수">
+    </div>
+    <div class="form-group">
+      <label>레시피 (재료 및 분량)</label>
+      <textarea id="ingInput" rows="3" placeholder="예: 메밀면 1인분, 들기름 3큰술, 간장 1.5큰술, 김가루, 깨"></textarea>
+    </div>
+    <div class="form-group">
+      <label>조리 방법</label>
+      <textarea id="stepInput" rows="4" placeholder="1. 끓는 물에 면을 4분간 삶는다.&#10;2. 찬물에 헹궈 물기를 뺀다.&#10;3. 양념과 들기름을 넣고 비빈다."></textarea>
+    </div>
+    <div class="form-group">
+      <label>유튜브 또는 요리 사이트 링크 (선택)</label>
+      <input type="url" id="urlInput" placeholder="https://youtube.com...">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-cancel" onclick="closeModal()">취소</button>
+      <button class="btn btn-save" onclick="saveRecipe()">저장하기</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'my_custom_recipes_v1';
+  let recipes = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [
+    {
+      id: 1,
+      category: '면요리',
+      title: '들기름 막국수 (예시)',
+      ingredients: '메밀면 1인분, 들기름 3T, 진간장 1.5T, 설탕 0.5T, 김가루, 통깨',
+      steps: '1. 메밀면을 삶아 찬물에 빡빡 헹군 뒤 물기를 꽉 짠다.\n2. 그릇에 면을 담고 간장, 설탕, 들기름을 두른다.\n3. 김가루와 깨를 듬뿍 올려 비벼 먹는다.',
+      url: 'https://youtube.com'
+    }
+  ];
+  let currentTab = '전체';
+
+  function saveToStorage() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(recipes));
+  }
+
+  function renderTabs() {
+    const categories = ['전체', ...new Set(recipes.map(r => r.category.trim()).filter(Boolean))];
+    if (!categories.includes(currentTab)) currentTab = '전체';
+    const tabContainer = document.getElementById('categoryTabs');
+    tabContainer.innerHTML = categories.map(cat => 
+      `<button class="tab ${cat === currentTab ? 'active' : ''}" onclick="selectTab('${cat}')">${cat}</button>`
+    ).join('');
+  }
+
+  function selectTab(cat) {
+    currentTab = cat;
+    render();
+  }
+
+  function render() {
+    renderTabs();
+    const keyword = document.getElementById('searchInput').value.toLowerCase();
+    const list = document.getElementById('recipeList');
+    const filtered = recipes.filter(r => {
+      const matchTab = currentTab === '전체' || r.category === currentTab;
+      const matchSearch = r.title.toLowerCase().includes(keyword) || r.ingredients.toLowerCase().includes(keyword);
+      return matchTab && matchSearch;
+    });
+
+    if (filtered.length === 0) {
+      list.innerHTML = '<div class="empty">등록된 레시피가 없습니다.<br>우측 하단 + 버튼을 눌러 추가해 보세요!</div>';
+      return;
+    }
+
+    list.innerHTML = filtered.map(r => {
+      let linkHtml = '';
+      if (r.url) {
+        const isYt = r.url.includes('youtube.com') || r.url.includes('youtu.be');
+        linkHtml = `<a href="${r.url}" target="_blank" class="link-btn ${isYt ? '' : 'site'}">${isYt ? '▶ 유튜브 영상 보기' : '🔗 요리 사이트 이동'}</a>`;
+      }
+      return `
+        <div class="card">
+          <div class="card-header">
+            <span class="badge">${r.category}</span>
+            <button class="del-btn" onclick="deleteRecipe(${r.id})">삭제</button>
+          </div>
+          <div class="title">${r.title}</div>
+          <div class="section-label">재료 및 레시피</div>
+          <div class="content-text">${r.ingredients}</div>
+          <div class="section-label">조리 방법</div>
+          <div class="content-text">${r.steps}</div>
+          ${linkHtml}
+        </div>
+      `;
+    }).join('');
+  }
+
+  function openModal() {
+    document.getElementById('addModal').classList.add('open');
+  }
+
+  function closeModal() {
+    document.getElementById('addModal').classList.remove('open');
+    document.getElementById('catInput').value = '';
+    document.getElementById('titleInput').value = '';
+    document.getElementById('ingInput').value = '';
+    document.getElementById('stepInput').value = '';
+    document.getElementById('urlInput').value = '';
+  }
+
+  function saveRecipe() {
+    const category = document.getElementById('catInput').value.trim() || '기타';
+    const title = document.getElementById('titleInput').value.trim();
+    const ingredients = document.getElementById('ingInput').value.trim();
+    const steps = document.getElementById('stepInput').value.trim();
+    let url = document.getElementById('urlInput').value.trim();
+
+    if (!title) { alert('요리 이름을 입력해 주세요.'); return; }
+    if (url && !url.startsWith('http')) url = 'https://' + url;
+
+    recipes.unshift({ id: Date.now(), category, title, ingredients, steps, url });
+    saveToStorage();
+    closeModal();
+    render();
+  }
+
+  function deleteRecipe(id) {
+    if (confirm('이 레시피를 삭제할까요?')) {
+      recipes = recipes.filter(r => r.id !== id);
+      saveToStorage();
+      render();
+    }
+  }
+
+  render();
+</script>
+</body>
+</html>
